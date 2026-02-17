@@ -4,15 +4,28 @@ local ACPHealth = {}
 
 --- Check if a command exists and is executable
 --- Handles command names (e.g., "node"), absolute paths (e.g., "/usr/bin/node"),
---- and tilde paths (e.g., "~/.local/bin/node")
+--- tilde paths (e.g., "~/.local/bin/node"), and shell function wrappers (e.g., lazy-loaded nvm/fnm)
 --- @param command string|nil The command name or path to check
 --- @return boolean exists Whether the command exists and is executable
 function ACPHealth.is_command_available(command)
     if not command or command == "" then
         return false
     end
+    
     local expanded = vim.fn.expand(command)
-    return vim.fn.executable(expanded) == 1
+    
+    -- First check if it's a real executable in PATH
+    if vim.fn.executable(expanded) == 1 then
+        return true
+    end
+    
+    -- Fallback: check if it's a shell function (for lazy-loaded setups like nvm, fnm, asdf)
+    -- This is common when users delay loading node version managers for faster shell startup
+    vim.fn.system(
+        string.format('%s -c "type %s 2>/dev/null"', vim.o.shell, vim.fn.shellescape(expanded))
+    )
+    
+    return vim.v.shell_error == 0
 end
 
 --- Check if Node.js is installed and executable
